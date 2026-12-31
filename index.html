@@ -1,1 +1,183 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>4-Way</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:light;--bg:#dfe5d6;--ink:#1d2a22;--field:#c3cfae;--home:#b3c09c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#17201a;--ink:#e6ecdd;--field:#36442f;--home:#46563b}}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Georgia,serif}
+main{max-width:560px;margin:auto;padding:10px}
+h1{font-size:26px;margin:0 0 4px}
+#msg{min-height:44px;margin:4px 0}
+#board{display:grid;grid-template-columns:repeat(13,1fr);gap:1px}
+.c{aspect-ratio:1;border:0;padding:0;background:var(--field);color:#fff;font:bold 12px/1 system-ui;position:relative;min-width:0}
+.off{visibility:hidden}.edge{display:none}#res{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:8px}#res .c{width:30px;flex:none}.home{background:var(--home)}.lake{background:#a9dbe0 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M0 4Q3 0 6 4T12 4' fill='none' stroke='%231f6f78' stroke-width='1.5'/%3E%3C/svg%3E")}
+.stock{outline:2px dashed var(--ink);outline-offset:-2px;color:var(--ink)}
+.p0{background:#9d1b32}.p1{background:#17336e}.p2{background:#e4572e}.p3{background:#2b83c6}
+.sel{box-shadow:0 0 0 3px #ffd23f;z-index:1}.go::after{content:"";position:absolute;inset:32%;border-radius:50%;background:#ffd23f}
+button.act{font:inherit;padding:8px 14px;margin:8px 8px 0 0;background:var(--ink);color:var(--bg);border:0;border-radius:4px}
+dialog{width:min(88vw,420px);border:3px solid var(--ink);border-radius:10px;background:var(--bg);color:var(--ink);font-size:19px}dialog h2{margin:0 0 8px}dialog::backdrop{background:#0009}
+#ptitle{font-size:48px;text-align:center}
+#pbody{text-align:center}.tile{display:inline-grid;place-items:center;width:76px;height:100px;margin:0 8px;border-radius:8px;color:#fff;font:bold 46px system-ui}
+.guard{outline:2px dotted var(--ink);outline-offset:-2px}
+#gate{position:fixed;inset:0;background:var(--bg);overflow:auto;padding:40px 20px;text-align:center;z-index:5}#gate[hidden]{display:none}input{font:inherit;padding:8px;width:min(70vw,260px)}.seat{display:block;width:100%;max-width:320px;margin:8px auto;padding:12px;border:0;border-radius:6px;color:#fff;font:bold 16px system-ui}
+#wrap{position:relative;margin:22px 8px}.nm{position:absolute;color:#fff;font:600 12px/1.5 system-ui;padding:0 6px;border-radius:4px;max-width:21%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#n0,#n2{left:50%;transform:translateX(-50%);max-width:60%}#n0{top:calc(100% + 2px)}#n2{bottom:calc(100% + 2px)}#n1,#n3{top:50%;writing-mode:vertical-rl;width:16px;line-height:16px;padding:6px 0;max-width:none;max-height:80%;transform:translateY(-50%)}#n1{left:-17px;transform:translateY(-50%) rotate(180deg)}#n3{right:-17px}
+</style></head><body><div id="gate"><h1>Welcome to 4-Way</h1><div id="screen"></div><p id="note" role="status"></p></div>
+<main>
+<h1>4-Way</h1>
+<div id="msg" aria-live="polite"></div>
+<div id="wrap"><div id="board"></div><span id="n0"></span><span id="n1"></span><span id="n2"></span><span id="n3"></span></div>
+<button class="act" id="end" hidden>End turn</button>
+<div id="res"></div>
+<button class="act" id="start">Start battle</button><button class="act" id="new">New game</button>
+<p>Your army is at the bottom and your partner sits across from you.</p>
+<p>⚑ flag, ✹ cannon, S is the spy, numbers are ranks. Higher wins, ties remove both. Every piece, the flag too, moves one square any direction. The flag can’t attack.<br>
+2 Scout: one square, or any distance in a straight or diagonal line only to attack an enemy. Nothing crosses water. S Spy: beats the 10 when attacking. ✹: can’t attack up close. It fires only at a piece in a straight or diagonal line with exactly two empty squares between, then returns to your reserve. A bombed piece is out of the game for good. If your attack removes an enemy piece, you may add one reserve before you end your turn.<br>
+Capture a flag by attacking it. It is locked in your stockade or your partner’s (dashed square; you choose for your own captures). Pieces on the five squares around it are its guards. It stays there until its team moves a piece onto it. Hold both enemy flags to win. Seven pieces start in reserve: on your turn you can place one on an empty home square instead of moving. Win 6 fights and your best lost piece joins your reserve.</p>
+<dialog id="pop"><h2 id="ptitle"></h2><div id="pbody"></div><button class="act" id="ok">OK</button></dialog>
+<dialog id="pick"><h2>Who holds the flag?</h2><button class="act" id="mine"></button><button class="act" id="theirs"></button></dialog>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+const CONFIG={apiKey:"AIzaSyD6Bf5PludsRaFA-bdGJ435sb8DFjsc8as",authDomain:"way-c5540.firebaseapp.com",databaseURL:"https://way-c5540-default-rtdb.firebaseio.com",projectId:"way-c5540",appId:"1:154918965716:web:414f3e5573d778e93bc641"};
+let room=new URLSearchParams(location.search).get("room");
+if(room)room=room.replace(/[^A-Z0-9]/gi,"").toUpperCase();
+function makeDb(){if(!window.firebase)return null;firebase.initializeApp(CONFIG);const base=firebase.database().ref("rooms/"+room);
+ const snap=x=>({id:x.key,exists:x.exists(),data:()=>x.val()});
+ return{doc:p=>{const f=base.child(p);return{ref:f,set:v=>f.set(v),delete:()=>f.remove(),onSnapshot:(n,e)=>f.on("value",x=>n(snap(x)),e)}},
+  collection:p=>({onSnapshot:(n,e)=>base.child(p).on("value",x=>{const docs=[];x.forEach(c=>{docs.push(snap(c))});n({docs})},e)})}}
+const N=15,RANKS=["F","S",2,2,2,2,3,3,4,4,5,5,6,6,7,8,9,10,"C","C"];
+const $=id=>document.getElementById(id),K=(r,c)=>r*N+c;
+const DIRS=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+const off=(r,c)=>r<1||c<1||r>=N-1||c>=N-1||((r<4||r>10)&&(c<4||c>10));
+const lake=(r,c)=>((r==4||r==10)&&c>=6&&c<=8)||((c==4||c==10)&&r>=6&&r<=8);
+const zone=p=>{const a=[];for(let d=1;d<3;d++)for(let i=4;i<=10;i++)a.push(p==0?K(14-d,i):p==2?K(d,i):p==1?K(i,d):K(i,14-d));return a};
+const STOCK=[K(13,7),K(7,1),K(1,7),K(7,13)];
+let place=null,done,bonus,res,B,turn,phase,sel,held,wins,lost,log;
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function reset(){B=Array(N*N).fill(null);held=[];wins=[0,0,0,0];lost=[[],[],[],[]];res=[];
+ for(let p=0;p<4;p++){const cells=zone(p).filter(k=>k!=STOCK[p]),r=shuffle([...RANKS]);
+  // flag starts on the board, in the back row
+  const f=r.indexOf("F"),b=Math.random()*6|0;[r[f],r[b]]=[r[b],r[f]];
+  cells.forEach((k,i)=>B[k]={p,v:r[i],seen:false});res[p]=r.slice(cells.length)}
+ place=null;ev=[];seen=0;notes=[];pending=null;$("pick").close();$("pop").close();done=bonus=false;turn=0;phase="setup";sel=null;log="Tap two of your pieces, or one and a reserve, to swap. Then start.";draw()}
+const host=()=>H.indexOf(1);
+function cpu(){clearTimeout(timer);if(phase=="play"&&!place&&!H[turn]&&ME==host())timer=setTimeout(ai,700,B)}
+function moves(k){const q=B[k],out=[];if(!q)return out;const r=k/N|0,c=k%N;
+ const look=(y,x)=>{if(off(y,x)||lake(y,x))return 0;const t=K(y,x),o=B[t],s=STOCK.indexOf(t);
+  if(s>=0){const mine=held.some(h=>h.at==s&&h.owner%2==q.p%2);if(mine&&!o){out.push(t);}return 0}
+  if(!o){out.push(t);return 1}if(q.v!="F"&&q.v!="C"&&o.p%2!=q.p%2)out.push(t);return 0};
+ for(const[dy,dx]of DIRS){
+  if(q.v==2){look(r+dy,c+dx);{let y=r+dy,x=c+dx;while(!off(y,x)&&!lake(y,x)&&!B[K(y,x)]&&!STOCK.includes(K(y,x))){y+=dy;x+=dx}
+    const o=!off(y,x)&&!STOCK.includes(K(y,x))&&B[K(y,x)];if(o&&o.p%2!=q.p%2)out.push(K(y,x))}}
+  else{const free=look(r+dy,c+dx);
+   
+   if(q.v=="C"){const y=r+dy*3,x=c+dx*3,o=!off(y,x)&&B[K(y,x)];
+    if(o&&o.p%2!=q.p%2&&o.v!="F"&&!B[K(r+dy,c+dx)]&&!B[K(r+2*dy,c+2*dx)]&&!lake(r+dy,c+dx)&&!lake(r+2*dy,c+2*dx))out.push(K(y,x))}}}
+ return[...new Set(out)]}
+const spots=p=>zone(p).filter(k=>!B[k]&&k!=STOCK[p]);
+function sendHome(x){const f=spots(x.p);if(f.length)B[f[0]]=x;else res[x.p].push(x.v)}
+function put(p,i,k){B[k]={p,v:res[p].splice(i,1)[0],seen:false};log=NAME[p]+" deploys a reserve."}
+function deploy(p,i,k){const extra=done;put(p,i,k);if(extra){done=bonus=false;next();commit()}else finish(p,false)}
+const CPU=["Bot","Bot 1","Bot 2","Bot 3"];
+let NAME=[...CPU],H=[1,0,0,0],ME=0,online=false,db=null,seats=[],ver=0,seen=0,ev=[],me="",earn=false,timer,queue=Promise.resolve(),pending=null,pics,notes=[];
+function step(){const d=$("pop");if(!notes.length)return d.close();const[text,tiles,w]=notes.shift(),end=w!=null,words=document.createElement("p");$("ptitle").textContent=!end?"":ME<0?(w?"Blues win":"Reds win"):ME%2==w?"You win!":"You lost";words.textContent=!end?text:(w?"The Blues":"The Reds")+" captured both enemy flags.";
+ $("pbody").replaceChildren(...tiles.map(([p,v])=>{const e=document.createElement("span");e.className="tile p"+p;e.textContent=v=="F"?"⚑":v=="C"?"✹":v;return e}),words);if(!d.open)d.showModal()}
+function flush(){while(seen<ev.length)notes.push(ev[seen++]);if(notes.length&&!$("pop").open)step()}
+function commit(){flush();draw();if(online){const d={s:JSON.stringify({B,turn,res,held,wins,lost,phase,log,ev,done,bonus,place}),n:++ver};queue=queue.then(()=>db.doc("game/main").set(d)).catch(()=>{$("msg").textContent="Couldn’t send your move. Check your connection."})}cpu()}
+function finish(p,earned){if(/attacked|flag/.test(log)){ev.push([log,pics]);log=""}if(place){place.p=p;place.e=earned;return commit()}if(pending){earn=earned;draw();return ask()}
+ if(H[p]){if(earned&&res[p].length&&spots(p).length)done=bonus=true;else next()}
+ else{const f=spots(p);if(earned&&f.length&&res[p].length)put(p,Math.random()*res[p].length|0,f[Math.random()*f.length|0]);next()}commit()}
+function reward(p){if(++wins[p]<6)return;wins[p]=0;if(!lost[p].length)return;
+ lost[p].sort((a,b)=>val(b)-val(a));res[p].push(lost[p].shift());}
+function kill(k){const o=B[k];B[k]=null;lost[o.p].push(o.v)}
+const near=p=>DIRS.map(([y,x])=>[(STOCK[p]/N|0)+y,STOCK[p]%N+x]).filter(([y,x])=>!off(y,x)).map(([y,x])=>K(y,x));
+const guards=p=>near(p).filter(k=>B[k]&&B[k].p==p).length;
+function ask(){const m=(ME+2)%4;$("mine").textContent="Mine ("+guards(ME)+" guards)";$("theirs").textContent=NAME[m]+"’s ("+guards(m)+" guards)";$("pick").showModal()}
+function hold(at){pending.at=at;pending=null;$("pick").close();finish(ME,earn)}
+function capture(k,by){const o=B[k];B[k]=null;const mate=(by+2)%4,h={owner:o.p,at:!H[by]&&guards(mate)>guards(by)?mate:by};held.push(h);if(H[by])pending=h;log=NAME[by]+" captured "+NAME[o.p]+"’s flag!"}
+const val=v=>v=="C"?11:v=="S"?1:v;
+function play(a,t){const q=B[a],o=B[t],s=STOCK.indexOf(t),foes=()=>B.filter(x=>x&&x.p%2!=q.p%2).length,before=foes(),dist=Math.max(Math.abs((a/N|0)-(t/N|0)),Math.abs(a%N-t%N));log="";pics=[];
+ if(s>=0){pics=[[q.p,q.v]];B[t]=q;B[a]=null;const back=held.filter(h=>h.at==s&&h.owner%2==q.p%2);held=held.filter(h=>!back.includes(h));
+  back.forEach(h=>{const o=h.owner,who=H[o]?o:H[q.p]?q.p:null;if(who!=null&&spots(o).length)place={who,o};else sendHome({p:o,v:"F",seen:true})});log=NAME[q.p]+" rescued a flag!"}
+ else if(!o){B[t]=q;B[a]=null;log=NAME[q.p]+" moved a piece."}
+ else if(o.v=="F"){pics=[[q.p,q.v],[o.p,"F"]];capture(t,q.p);if(q.v!="C"||dist==1){B[t]=q;B[a]=null}}
+ else{q.seen=o.seen=true;pics=[[q.p,q.v],[o.p,o.v]];const label=(x)=>NAME[x.p]+"’s "+(x.v=="C"?"cannon":x.v=="S"?"spy":x.v),the=x=>label(x)+" was removed.";log=label(q)+" attacked "+label(o)+". ";
+  if(q.v=="C"){B[t]=null;B[a]=null;res[q.p].push("C");log+=the(o);reward(q.p)}
+  else if((q.v=="S"&&o.v==10)||(o.v=="C")||val(q.v)>val(o.v)){kill(t);B[t]=q;B[a]=null;log+=the(o);reward(q.p)}
+  else if(q.v==o.v){kill(a);kill(t);log+=label(q)+" and "+label(o)+" were removed."}
+  else{kill(a);log+=the(q);reward(o.p)}}
+ for(const team of[0,1])if(held.filter(h=>h.owner%2!=team).length>=2){phase="over";log+=team?" The Blues win.":" The Reds win!";}
+ if(phase!="over")finish(q.p,foes()<before);else{pending=null;const w=/Reds win/.test(log)?0:1;ev.push([log.replace(/ The (Reds win!|Blues win\.)/,""),pics],["",[],w]);commit()}}
+const all=p=>B.flatMap((q,k)=>q&&q.p==p?moves(k).map(t=>[k,t]):[]);
+function next(){for(let i=0;i<4;i++){turn=(turn+1)%4;if(all(turn).length||(res[turn].length&&spots(turn).length)){return}}phase="over";log="No one can move. Draw."}
+const gap=(a,b)=>Math.max(Math.abs((a/N|0)-(b/N|0)),Math.abs(a%N-b%N));
+function ai(board){if(board!==B||phase!="play"||H[turn]||place)return;const p=turn,team=p%2;
+ const goals=B.flatMap((q,k)=>q&&q.seen&&q.v=="F"&&q.p%2!=team?[k]:[]).concat(held.filter(h=>h.owner%2==team).map(h=>STOCK[h.at]));
+ if(!goals.length)B.forEach((q,k)=>{if(q&&q.p%2!=team)goals.push(k)});
+ let best,top=-1e9;
+ for(const[a,t]of all(p)){const q=B[a],o=B[t];let s=Math.random()*3;
+  const d=k=>goals.length?Math.min(...goals.map(g=>gap(k,g))):0;s+=(d(a)-d(t))*1.5;
+  if(STOCK.includes(t))s+=100;if(q.v=="F")s-=8;
+  // the computer only knows ranks that a fight has revealed
+  if(o){if(!o.seen)s+=q.v=="C"?2:5-val(q.v)*.6;else if(o.v=="F")s+=100;else s+=(q.v=="C"||val(q.v)>val(o.v)||(q.v=="S"&&o.v==10))?12:-12}
+  if(s>top){top=s;best=[a,t]}}
+ const f=spots(p);if(f.length&&res[p].length&&3+Math.random()*3>top)return deploy(p,Math.random()*res[p].length|0,f[Math.random()*f.length|0]);
+ play(...best)}
+function swap(i,k){const q=B[k];if(q.v=="F"){log="The flag has to start on the board."}else{[q.v,res[ME][i]]=[res[ME][i],q.v]}sel=null;draw()}
+function tapRes(i){if(place)return;if(done&&!bonus)return;if(phase=="setup"){if(sel!=null&&sel>=0)return swap(i,sel);sel=-1-i}else if(phase=="play"&&turn==ME)sel=-1-i;draw()}
+function tap(k){const q=B[k];
+ if(place&&phase=="play"){if(place.who==ME&&spots(place.o).includes(k)){B[k]={p:place.o,v:"F",seen:true};const{p,e}=place;place=null;finish(p,e)}return}
+ if(sel<0&&sel!=null){const i=-1-sel;if(phase=="setup"&&q&&q.p==ME)return swap(i,k);if(phase=="play"&&turn==ME&&spots(ME).includes(k)){sel=null;return deploy(ME,i,k)}sel=null}
+ if(phase=="setup"){if(!q||q.p!=ME)return;if(sel==null)sel=k;else{[B[sel],B[k]]=[B[k],B[sel]];sel=null}}
+ else if(phase=="play"&&turn==ME&&!done){if(sel!=null&&moves(sel).includes(k)){const a=sel;sel=null;return play(a,k)}sel=q&&q.p==ME?k:null}
+ draw()}
+function draw(){const go=place&&place.who==ME?spots(place.o):phase!="play"||sel==null?[]:sel<0?spots(ME):moves(sel);
+ cells.forEach((el,k)=>{const r=k/N|0,c=k%N,q=B[k],s=STOCK.indexOf(k);let cl="c",t="";
+  if(off(r,c))cl+=" off";else if(lake(r,c))cl+=" lake";else if([0,1,2,3].some(p=>zone(p).includes(k)))cl+=" home";
+  if(s>=0){cl+=" stock";const n=held.filter(h=>h.at==s).length;if(n&&!q)t="⚑".repeat(n)}
+  if(q){cl+=" p"+q.p;if(q.p%2==ME%2||q.seen||phase=="over")t=q.v=="F"?"⚑":q.v=="C"?"✹":q.v}
+  if(k==sel)cl+=" sel";if(go.includes(k))cl+=" go";
+  if(!r||!c||r==N-1||c==N-1)cl+=" edge";el.className=cl;el.textContent=t;el.ariaLabel=(q?NAME[q.p]+" "+(t||"hidden"):s>=0?NAME[s]+" stockade":"square")+" "+(r+1)+","+(c+1)});
+ const mine=turn==ME;for(let i=0;i<4;i++){const q=(Math.max(ME,0)+i)%4;$("n"+i).className="nm p"+q;$("n"+i).textContent=NAME[q]}cells.forEach((el,k)=>{const y=k/N|0,x=k%N;el.style.order=ME==1?K(14-x,y):ME==2?K(14-y,14-x):ME==3?K(x,14-y):k});
+ $("msg").textContent=log+(phase=="play"?(place?(place.who==ME?" Tap a yellow dot to place the flag.":" "+NAME[place.who]+" is placing a flag."):!mine?" "+NAME[turn]+" is moving.":done?" Add a reserve if you like, then tap End turn.":" Your move."):"");
+ $("res").replaceChildren("Your reserve:",...(res[ME]||[]).map((v,i)=>{const b=document.createElement("button");b.className="c p"+ME+(sel==-1-i?" sel":"");b.textContent=v=="F"?"⚑":v=="C"?"✹":v;b.onclick=()=>tapRes(i);return b}));
+ $("end").hidden=!(done&&turn==ME&&phase=="play");
+ $("start").hidden=phase!="setup"}
+const cells=[...Array(N*N)].map((_,k)=>{const b=document.createElement("button");b.onclick=()=>tap(k);$("board").append(b);return b});
+$("start").onclick=()=>{phase="play";sel=null;log="The battle begins.";commit()};
+$("new").onclick=()=>{if(online)db.doc("game/main").delete();else gate(menu)};
+$("ok").onclick=step;$("mine").onclick=()=>hold(0);$("theirs").onclick=()=>hold(2);
+$("end").onclick=()=>{done=bonus=false;sel=null;log="";next();commit()};
+const el=(tag,text,fn,cls)=>{const e=document.createElement(tag);e.textContent=text;if(fn)e.onclick=fn;e.className=cls||"act";return e};
+function gate(screen){clearTimeout(timer);$("gate").hidden=false;$("note").textContent="";screen()}
+function hello(){const i=document.createElement("input");i.maxLength=16;i.placeholder="Your name";try{i.value=localStorage.pname||""}catch(e){}const go=()=>{if(i.value.trim()){me=i.value.trim();try{localStorage.pname=me}catch(e){}if(room){gate(menu);multi()}else gate(menu)}};i.onkeydown=e=>{if(e.key=="Enter")go()};$("screen").replaceChildren(i,el("button","Enter",go))}
+function menu(){$("screen").replaceChildren(el("button","Solo",solo),el("button","Multiplayer",multi))}
+function solo(){online=false;ME=0;H=[1,0,0,0];NAME=[me,...CPU.slice(1)];$("gate").hidden=true;reset()}
+let uid=Math.random().toString(36).slice(2),live=false;
+try{uid=localStorage.uid||(localStorage.uid=uid)}catch(e){}
+async function multi(){if(!room){room=Math.random().toString(36).slice(2,8).toUpperCase();history.replaceState(null,"","?room="+room)}
+ db=db||makeDb();if(!db){$("note").textContent="Can’t connect. Check your internet and reload.";return}
+ online=true;gate(lobby);if(live)return;live=true;
+ const fail=()=>$("note").textContent="Can’t reach the table.";
+ db.collection("seats").onSnapshot(q=>{seats=[];q.docs.forEach(d=>seats[d.id]=d.data());table();if(!$("gate").hidden&&online)lobby()},fail);
+ db.doc("game/main").onSnapshot(d=>{if(!online)return;if(!d.exists){if($("gate").hidden){ver=0;gate(lobby)}return}load(d.data())},fail)}
+function table(){if(!online)return;H=[0,1,2,3].map(i=>seats[i]?.name?1:0);const bots=[0,1,2,3].filter(i=>!seats[i]?.name);NAME=[0,1,2,3].map(i=>seats[i]?.name||(bots.length>1?"Bot "+(bots.indexOf(i)+1):"Bot"));const i=[0,1,2,3].find(i=>seats[i]?.uid==uid);ME=i??-1}
+let last;
+function load(d){last=d;table();if(ME<0)return;const first=!$("gate").hidden;if(!first&&d.n<=ver)return;ver=d.n;const g=JSON.parse(d.s);if(first){seen=g.ev.length;notes=[];sel=pending=null}
+ ({B,turn,res,held,wins,lost,phase,log,ev,done,bonus,place}=g);if(ev.length<seen)seen=0;$("gate").hidden=true;flush();draw();cpu()}
+async function sit(i){try{const t=await db.doc("seats/"+i).ref.transaction(c=>c&&c.uid!=uid?undefined:{name:me,uid},undefined,false);
+  if(!t.committed){$("note").textContent="Taken by "+(t.snapshot.val()?.name||"another player")+". Pick a different spot.";return}
+  if(ME>=0&&ME!=i)await db.doc("seats/"+ME).delete();seats[i]={name:me,uid};table();lobby();if(last)load(last)}catch(e){$("note").textContent="Couldn’t sit down. Check the database rules."}}
+async function invite(){const d={title:"4-Way",text:"Play 4-Way with me! Table "+room,url:location.href};
+ try{if(navigator.share)await navigator.share(d);else{await navigator.clipboard.writeText(d.url);$("note").textContent="Link copied. Paste it into a text."}}
+ catch(e){if(e.name!="AbortError")$("note").textContent="Copy this link: "+d.url}}
+function lobby(){table();const spots=["Red 1","Blue 1","Red 2","Blue 2"].map((t,i)=>el("button",t+": "+(seats[i]?.name?(seats[i].uid==uid?"You":"Taken by "+seats[i].name):"Sit here"),()=>sit(i),"seat p"+i));
+ const extra=[el("button","Back",()=>{online=false;gate(menu)}),el("button","Clear table",()=>{db.doc("game/main").delete();[0,1,2,3].forEach(i=>db.doc("seats/"+i).delete())})];
+ if(ME>=0&&ME==host())extra.unshift(el("button","Start game",()=>{reset();phase="play";log="The battle begins.";$("gate").hidden=true;commit()}));
+ extra.unshift(el("button","Invite players",invite));
+ $("screen").replaceChildren(el("p","Table "+room+". Red 1 and Red 2 are partners. Empty spots are played by the computer.",0,"x"),...spots,...extra)}
+reset();gate(hello);
+</script></body></html>
 
