@@ -22,18 +22,27 @@ dialog{width:min(88vw,420px);border:3px solid var(--ink);border-radius:10px;back
 .guard{outline:2px dotted var(--ink);outline-offset:-2px}
 #gate{position:fixed;inset:0;background:var(--bg);overflow:auto;padding:40px 20px;text-align:center;z-index:5}#gate[hidden]{display:none}input{font:inherit;padding:8px;width:min(70vw,260px)}.seat{display:block;width:100%;max-width:320px;margin:8px auto;padding:12px;border:0;border-radius:6px;color:#fff;font:bold 16px system-ui}
 #wrap{position:relative;margin:22px 8px}.nm{position:absolute;color:#fff;font:600 12px/1.5 system-ui;padding:0 6px;border-radius:4px;max-width:21%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#n0,#n2{left:50%;transform:translateX(-50%);max-width:60%}#n0{top:calc(100% + 2px)}#n2{bottom:calc(100% + 2px)}#n1,#n3{top:50%;writing-mode:vertical-rl;width:16px;line-height:16px;padding:6px 0;max-width:none;max-height:80%;transform:translateY(-50%)}#n1{left:-17px;transform:translateY(-50%) rotate(180deg)}#n3{right:-17px}
+button.act,.seat{font:700 18px system-ui;padding:14px 22px;border:0;border-radius:12px;box-shadow:0 5px 0 #0007;margin:8px 5px;color:#fff;background:#1769c2}
+button.act:active,.seat:active{transform:translateY(4px);box-shadow:0 1px 0 #0007}button.act.g{background:#1c8a3b}button.act.y{background:#f2b81b;color:#221a00}button.act.r{background:#c62828}button.act:disabled{background:#667}button[hidden]{display:none}.seat{width:100%;max-width:320px;margin:10px auto}
+#bar{text-align:center;font:800 22px system-ui;color:#fff;padding:10px;border-radius:10px}#bar[hidden]{display:none}.nm.glow{box-shadow:0 0 0 2px #ffd23f,0 0 12px 5px #ffd23f}
+#cb{position:fixed;top:8px;right:8px;z-index:8;margin:0;padding:10px 14px}#toast{position:fixed;top:66px;left:10px;right:10px;z-index:9;padding:12px;border-radius:12px;color:#fff;font:600 17px system-ui;background:#222}#toast.team{background:#6a2fb5}#toast[hidden]{display:none}
+#msgs{max-height:40vh;overflow:auto;font:16px system-ui}#msgs .team{color:#8d52d9}#say{width:100%;box-sizing:border-box}
 </style></head><body><div id="gate"><h1>Welcome to 4-Way</h1><div id="screen"></div><p id="note" role="status"></p></div>
+<button class="act y" id="cb" hidden>💬</button><div id="toast" hidden></div>
+<dialog id="chat"><div id="msgs"></div><button class="act g" id="all">Everyone</button><button class="act" id="team">Team</button><input id="say" maxlength="120"><button class="act g" id="send">Send</button><button class="act r" id="shut">Close</button></dialog>
 <main>
 <h1>4-Way</h1>
 <div id="msg" aria-live="polite"></div>
+<div id="bar" hidden></div>
 <div id="wrap"><div id="board"></div><span id="n0"></span><span id="n1"></span><span id="n2"></span><span id="n3"></span></div>
 <button class="act" id="end" hidden>End turn</button>
 <div id="res"></div>
-<button class="act" id="start">Start battle</button><button class="act" id="new">New game</button>
-<p>Your army is at the bottom and your partner sits across from you.</p>
+<button class="act g" id="start">Ready</button><button class="act g" id="new" hidden>New game</button>
+<div><button class="act" id="rb">Rules</button></div><div id="rules" hidden><p>Your army is at the bottom and your partner sits across from you.</p>
 <p>⚑ flag, ✹ cannon, S is the spy, numbers are ranks. Higher wins, ties remove both. Every piece, the flag too, moves one square any direction. The flag can’t attack.<br>
 2 Scout: one square, or any distance in a straight or diagonal line only to attack an enemy. Nothing crosses water. S Spy: beats the 10 when attacking. ✹: can’t attack up close. It fires only at a piece in a straight or diagonal line with exactly two empty squares between, then returns to your reserve. A bombed piece is out of the game for good. If your attack removes an enemy piece, you may add one reserve before you end your turn.<br>
 Capture a flag by attacking it. It is locked in your stockade or your partner’s (dashed square; you choose for your own captures). Pieces on the five squares around it are its guards. It stays there until its team moves a piece onto it. Hold both enemy flags to win. Seven pieces start in reserve: on your turn you can place one on an empty home square instead of moving. Win 6 fights and your best lost piece joins your reserve.</p>
+<button class="act r" id="quit">End game</button></div>
 <dialog id="pop"><h2 id="ptitle"></h2><div id="pbody"></div><button class="act" id="ok">OK</button></dialog>
 <dialog id="pick"><h2>Who holds the flag?</h2><button class="act" id="mine"></button><button class="act" id="theirs"></button></dialog>
 </main>
@@ -45,7 +54,7 @@ let room=new URLSearchParams(location.search).get("room");
 if(room)room=room.replace(/[^A-Z0-9]/gi,"").toUpperCase();
 function makeDb(){if(!window.firebase)return null;firebase.initializeApp(CONFIG);const base=firebase.database().ref("rooms/"+room);
  const snap=x=>({id:x.key,exists:x.exists(),data:()=>x.val()});
- return{doc:p=>{const f=base.child(p);return{ref:f,set:v=>f.set(v),delete:()=>f.remove(),onSnapshot:(n,e)=>f.on("value",x=>n(snap(x)),e)}},
+ return{base,doc:p=>{const f=base.child(p);return{ref:f,set:v=>f.set(v),delete:()=>f.remove(),onSnapshot:(n,e)=>f.on("value",x=>n(snap(x)),e)}},
   collection:p=>({onSnapshot:(n,e)=>base.child(p).on("value",x=>{const docs=[];x.forEach(c=>{docs.push(snap(c))});n({docs})},e)})}}
 const N=15,RANKS=["F","S",2,2,2,2,3,3,4,4,5,5,6,6,7,8,9,10,"C","C"];
 const $=id=>document.getElementById(id),K=(r,c)=>r*N+c;
@@ -61,7 +70,7 @@ function reset(){B=Array(N*N).fill(null);held=[];wins=[0,0,0,0];lost=[[],[],[],[
   // flag starts on the board, in the back row
   const f=r.indexOf("F"),b=Math.random()*6|0;[r[f],r[b]]=[r[b],r[f]];
   cells.forEach((k,i)=>B[k]={p,v:r[i],seen:false});res[p]=r.slice(cells.length)}
- place=null;ev=[];seen=0;notes=[];pending=null;$("pick").close();$("pop").close();done=bonus=false;turn=0;phase="setup";sel=null;log="Tap two of your pieces, or one and a reserve, to swap. Then start.";draw()}
+ place=null;ev=[];seen=0;notes=[];pending=null;$("pick").close();$("pop").close();done=bonus=false;turn=0;phase="setup";sel=null;log="Look over your army, then tap Ready.";draw()}
 const host=()=>H.indexOf(1);
 function cpu(){clearTimeout(timer);if(phase=="play"&&!place&&!H[turn]&&ME==host())timer=setTimeout(ai,700,B)}
 function moves(k){const q=B[k],out=[];if(!q)return out;const r=k/N|0,c=k%N;
@@ -85,7 +94,7 @@ let NAME=[...CPU],H=[1,0,0,0],ME=0,online=false,db=null,seats=[],ver=0,seen=0,ev
 function step(){const d=$("pop");if(!notes.length)return d.close();const[text,tiles,w]=notes.shift(),end=w!=null,words=document.createElement("p");$("ptitle").textContent=!end?"":ME<0?(w?"Blues win":"Reds win"):ME%2==w?"You win!":"You lost";words.textContent=!end?text:(w?"The Blues":"The Reds")+" captured both enemy flags.";
  $("pbody").replaceChildren(...tiles.map(([p,v])=>{const e=document.createElement("span");e.className="tile p"+p;e.textContent=v=="F"?"⚑":v=="C"?"✹":v;return e}),words);if(!d.open)d.showModal()}
 function flush(){while(seen<ev.length)notes.push(ev[seen++]);if(notes.length&&!$("pop").open)step()}
-function commit(){flush();draw();if(online){const d={s:JSON.stringify({B,turn,res,held,wins,lost,phase,log,ev,done,bonus,place}),n:++ver};queue=queue.then(()=>db.doc("game/main").set(d)).catch(()=>{$("msg").textContent="Couldn’t send your move. Check your connection."})}cpu()}
+function commit(){flush();draw();if(online){const d={s:JSON.stringify({B,turn,res,held,wins,lost,phase,log,ev,done,bonus,place,gid}),n:++ver};queue=queue.then(()=>db.doc("game/main").set(d)).catch(()=>{$("msg").textContent="Couldn’t send your move. Check your connection."})}cpu()}
 function finish(p,earned){if(/attacked|flag/.test(log)){ev.push([log,pics]);log=""}if(place){place.p=p;place.e=earned;return commit()}if(pending){earn=earned;draw();return ask()}
  if(H[p]){if(earned&&res[p].length&&spots(p).length)done=bonus=true;else next()}
  else{const f=spots(p);if(earned&&f.length&&res[p].length)put(p,Math.random()*res[p].length|0,f[Math.random()*f.length|0]);next()}commit()}
@@ -126,8 +135,8 @@ function ai(board){if(board!==B||phase!="play"||H[turn]||place)return;const p=tu
  const f=spots(p);if(f.length&&res[p].length&&3+Math.random()*3>top)return deploy(p,Math.random()*res[p].length|0,f[Math.random()*f.length|0]);
  play(...best)}
 function swap(i,k){const q=B[k];if(q.v=="F"){log="The flag has to start on the board."}else{[q.v,res[ME][i]]=[res[ME][i],q.v]}sel=null;draw()}
-function tapRes(i){if(place)return;if(done&&!bonus)return;if(phase=="setup"){if(sel!=null&&sel>=0)return swap(i,sel);sel=-1-i}else if(phase=="play"&&turn==ME)sel=-1-i;draw()}
-function tap(k){const q=B[k];
+function tapRes(i){if(phase=="setup")return;if(place)return;if(done&&!bonus)return;if(phase=="setup"){if(sel!=null&&sel>=0)return swap(i,sel);sel=-1-i}else if(phase=="play"&&turn==ME)sel=-1-i;draw()}
+function tap(k){if(phase=="setup")return;const q=B[k];
  if(place&&phase=="play"){if(place.who==ME&&spots(place.o).includes(k)){B[k]={p:place.o,v:"F",seen:true};const{p,e}=place;place=null;finish(p,e)}return}
  if(sel<0&&sel!=null){const i=-1-sel;if(phase=="setup"&&q&&q.p==ME)return swap(i,k);if(phase=="play"&&turn==ME&&spots(ME).includes(k)){sel=null;return deploy(ME,i,k)}sel=null}
  if(phase=="setup"){if(!q||q.p!=ME)return;if(sel==null)sel=k;else{[B[sel],B[k]]=[B[k],B[sel]];sel=null}}
@@ -144,29 +153,38 @@ function draw(){const go=place&&place.who==ME?spots(place.o):phase!="play"||sel=
  $("msg").textContent=log+(phase=="play"?(place?(place.who==ME?" Tap a yellow dot to place the flag.":" "+NAME[place.who]+" is placing a flag."):!mine?" "+NAME[turn]+" is moving.":done?" Add a reserve if you like, then tap End turn.":" Your move."):"");
  $("res").replaceChildren("Your reserve:",...(res[ME]||[]).map((v,i)=>{const b=document.createElement("button");b.className="c p"+ME+(sel==-1-i?" sel":"");b.textContent=v=="F"?"⚑":v=="C"?"✹":v;b.onclick=()=>tapRes(i);return b}));
  $("end").hidden=!(done&&turn==ME&&phase=="play");
- $("start").hidden=phase!="setup"}
+ $("start").hidden=phase!="setup";const w=online&&ready[ME]==gid;$("start").disabled=w;$("start").textContent=w?"Waiting for others…":"Ready";
+ $("new").hidden=!(phase=="over"&&(!online||owner()));$("quit").hidden=!(phase!="over"&&(!online||owner()));
+ const bar=$("bar");bar.hidden=phase!="play";bar.className="p"+turn;bar.textContent=turn==ME?"YOUR TURN":NAME[turn].toUpperCase()+"’S TURN";
+ if(phase=="play")for(let i=0;i<4;i++)if((Math.max(ME,0)+i)%4==turn)$("n"+i).classList.add("glow");$("cb").hidden=!online}
 const cells=[...Array(N*N)].map((_,k)=>{const b=document.createElement("button");b.onclick=()=>tap(k);$("board").append(b);return b});
-$("start").onclick=()=>{phase="play";sel=null;log="The battle begins.";commit()};
-$("new").onclick=()=>{if(online)db.doc("game/main").delete();else gate(menu)};
+$("start").onclick=()=>{if(online){db.base.child("ready/"+ME).set(gid);return}phase="play";sel=null;log="The battle begins.";commit()};
+const endGame=()=>{if(online)db.doc("game/main").delete();else gate(menu)};
+$("new").onclick=endGame;
+let sure=0;$("quit").onclick=()=>{const b=$("quit");if(Date.now()-sure<4000){sure=0;b.textContent="End game";endGame()}else{sure=Date.now();b.textContent="Tap again to end it"}};
+$("rb").onclick=()=>$("rules").hidden=!$("rules").hidden;
 $("ok").onclick=step;$("mine").onclick=()=>hold(0);$("theirs").onclick=()=>hold(2);
 $("end").onclick=()=>{done=bonus=false;sel=null;log="";next();commit()};
-const el=(tag,text,fn,cls)=>{const e=document.createElement(tag);e.textContent=text;if(fn)e.onclick=fn;e.className=cls||"act";return e};
-function gate(screen){clearTimeout(timer);$("gate").hidden=false;$("note").textContent="";screen()}
+const TONE={Enter:"g","Start game":"g","Invite players":"y","Clear table":"r"};
+const el=(tag,text,fn,cls)=>{cls=cls||"act "+(TONE[text]||"");const e=document.createElement(tag);e.textContent=text;if(fn)e.onclick=fn;e.className=cls;return e};
+function gate(screen){$("cb").hidden=!online;clearTimeout(timer);$("gate").hidden=false;$("note").textContent="";screen()}
 function hello(){const i=document.createElement("input");i.maxLength=16;i.placeholder="Your name";try{i.value=localStorage.pname||""}catch(e){}const go=()=>{if(i.value.trim()){me=i.value.trim();try{localStorage.pname=me}catch(e){}if(room){gate(menu);multi()}else gate(menu)}};i.onkeydown=e=>{if(e.key=="Enter")go()};$("screen").replaceChildren(i,el("button","Enter",go))}
 function menu(){$("screen").replaceChildren(el("button","Solo",solo),el("button","Multiplayer",multi))}
 function solo(){online=false;ME=0;H=[1,0,0,0];NAME=[me,...CPU.slice(1)];$("gate").hidden=true;reset()}
 let uid=Math.random().toString(36).slice(2),live=false;
 try{uid=localStorage.uid||(localStorage.uid=uid)}catch(e){}
-async function multi(){if(!room){room=Math.random().toString(36).slice(2,8).toUpperCase();history.replaceState(null,"","?room="+room)}
+async function multi(){if(!room){room=Math.random().toString(36).slice(2,8).toUpperCase();try{localStorage["own"+room]=1}catch(e){}madeHere=true;history.replaceState(null,"","?room="+room)}
  db=db||makeDb();if(!db){$("note").textContent="Can’t connect. Check your internet and reload.";return}
- online=true;gate(lobby);if(live)return;live=true;
+ online=true;gate(lobby);$("cb").hidden=false;if(live)return;live=true;
+ db.base.child("ready").on("value",x=>{ready=x.val()||{};if(online&&$("gate").hidden){draw();check()}});
+ db.base.child("chat").limitToLast(40).on("value",x=>{const m=[];x.forEach(c=>{m.push({k:c.key,...c.val()})});chat(m)});
  const fail=()=>$("note").textContent="Can’t reach the table.";
  db.collection("seats").onSnapshot(q=>{seats=[];q.docs.forEach(d=>seats[d.id]=d.data());table();if(!$("gate").hidden&&online)lobby()},fail);
  db.doc("game/main").onSnapshot(d=>{if(!online)return;if(!d.exists){if($("gate").hidden){ver=0;gate(lobby)}return}load(d.data())},fail)}
 function table(){if(!online)return;H=[0,1,2,3].map(i=>seats[i]?.name?1:0);const bots=[0,1,2,3].filter(i=>!seats[i]?.name);NAME=[0,1,2,3].map(i=>seats[i]?.name||(bots.length>1?"Bot "+(bots.indexOf(i)+1):"Bot"));const i=[0,1,2,3].find(i=>seats[i]?.uid==uid);ME=i??-1}
 let last;
 function load(d){last=d;table();if(ME<0)return;const first=!$("gate").hidden;if(!first&&d.n<=ver)return;ver=d.n;const g=JSON.parse(d.s);if(first){seen=g.ev.length;notes=[];sel=pending=null}
- ({B,turn,res,held,wins,lost,phase,log,ev,done,bonus,place}=g);if(ev.length<seen)seen=0;$("gate").hidden=true;flush();draw();cpu()}
+ ({B,turn,res,held,wins,lost,phase,log,ev,done,bonus,place,gid}=g);if(ev.length<seen)seen=0;$("gate").hidden=true;flush();draw();cpu();check()}
 async function sit(i){try{const t=await db.doc("seats/"+i).ref.transaction(c=>c&&c.uid!=uid?undefined:{name:me,uid},undefined,false);
   if(!t.committed){$("note").textContent="Taken by "+(t.snapshot.val()?.name||"another player")+". Pick a different spot.";return}
   if(ME>=0&&ME!=i)await db.doc("seats/"+ME).delete();seats[i]={name:me,uid};table();lobby();if(last)load(last)}catch(e){$("note").textContent="Couldn’t sit down. Check the database rules."}}
@@ -174,10 +192,22 @@ async function invite(){const d={title:"4-Way",text:"Play 4-Way with me! Table "
  try{if(navigator.share)await navigator.share(d);else{await navigator.clipboard.writeText(d.url);$("note").textContent="Link copied. Paste it into a text."}}
  catch(e){if(e.name!="AbortError")$("note").textContent="Copy this link: "+d.url}}
 function lobby(){table();const spots=["Red 1","Blue 1","Red 2","Blue 2"].map((t,i)=>el("button",t+": "+(seats[i]?.name?(seats[i].uid==uid?"You":"Taken by "+seats[i].name):"Sit here"),()=>sit(i),"seat p"+i));
- const extra=[el("button","Back",()=>{online=false;gate(menu)}),el("button","Clear table",()=>{db.doc("game/main").delete();[0,1,2,3].forEach(i=>db.doc("seats/"+i).delete())})];
- if(ME>=0&&ME==host())extra.unshift(el("button","Start game",()=>{reset();phase="play";log="The battle begins.";$("gate").hidden=true;commit()}));
+ const extra=[el("button","Back",()=>{online=false;gate(menu)})];
+ if(owner())extra.push(el("button","Clear table",()=>{db.doc("game/main").delete();["seats","chat","ready"].forEach(p=>db.base.child(p).remove())}));
+ if(ME>=0&&owner())extra.unshift(el("button","Start game",()=>{reset();gid=Date.now();$("gate").hidden=true;commit()}));
  extra.unshift(el("button","Invite players",invite));
  $("screen").replaceChildren(el("p","Table "+room+". Red 1 and Red 2 are partners. Empty spots are played by the computer.",0,"x"),...spots,...extra)}
+let gid=0,ready={},madeHere=false,msgs=[],toTeam=false,seenChat=null,unread=0,hide;
+function owner(){try{return madeHere||!!localStorage["own"+room]}catch(e){return madeHere}}
+function check(){if(online&&phase=="setup"&&ME==host()&&[0,1,2,3].every(i=>!H[i]||ready[i]==gid)){phase="play";log="The battle begins.";commit()}}
+const mine=m=>!m.team||(ME>=0&&m.seat%2==ME%2);
+function badge(){$("cb").textContent=unread?"💬 "+unread:"💬";$("cb").className="act "+(unread?"r":"y")}
+function lines(){$("msgs").replaceChildren(...msgs.filter(mine).map(m=>el("p",(m.team?"[Team] ":"")+m.name+": "+m.text,0,m.team?"team":"all")));$("msgs").scrollTop=1e6}
+function chat(m){msgs=m;const fresh=seenChat?m.filter(x=>!seenChat.has(x.k)&&x.uid!=uid&&mine(x)):[];seenChat=new Set(m.map(x=>x.k));lines();if($("chat").open||!fresh.length)return;
+ unread+=fresh.length;badge();const x=fresh.at(-1),t=$("toast");t.textContent=(x.team?"[Team] ":"")+x.name+": "+x.text;t.className=x.team?"team":"";t.hidden=false;clearTimeout(hide);hide=setTimeout(()=>t.hidden=true,5000)}
+function openChat(){unread=0;badge();$("toast").hidden=true;lines();if(!$("chat").open)$("chat").showModal()}
+function aim(t){toTeam=t;$("all").className="act "+(t?"":"g");$("team").className="act "+(t?"g":"");$("say").placeholder=t?"To: Team":"To: Everyone"}
+function send(){const text=$("say").value.trim();if(!text||!db)return;if(toTeam&&ME<0)return;db.base.child("chat").push({uid,name:me,seat:ME,team:toTeam,text});$("say").value=""}
+$("cb").onclick=$("toast").onclick=openChat;$("shut").onclick=()=>$("chat").close();$("send").onclick=send;$("say").onkeydown=e=>{if(e.key=="Enter")send()};$("all").onclick=()=>aim(false);$("team").onclick=()=>aim(true);aim(false);
 reset();gate(hello);
 </script></body></html>
-
