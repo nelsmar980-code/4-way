@@ -13,7 +13,7 @@ h1{font-size:26px;margin:0 0 4px}
 .c{aspect-ratio:1;border:0;padding:0;background:var(--field);color:#fff;font:bold 12px/1 system-ui;position:relative;min-width:0}
 .off{visibility:hidden}.edge{display:none}#res{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:8px}#res .c{width:30px;flex:none}.home{background:var(--home)}.lake{background:#a9dbe0 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M0 4Q3 0 6 4T12 4' fill='none' stroke='%231f6f78' stroke-width='1.5'/%3E%3C/svg%3E")}
 .stock{outline:2px dashed var(--ink);outline-offset:-2px;color:var(--ink)}
-.p0{background:#9d1b32}.p1{background:#17336e}.p2{background:#e4572e}.p3{background:#2b83c6}
+.p0{background:#9d1b32}.p1{background:#17336e}.p2{background:#e53935}.p3{background:#2b83c6}
 .sel{box-shadow:0 0 0 3px #ffd23f;z-index:1}.go::after{content:"";position:absolute;inset:32%;border-radius:50%;background:#ffd23f}
 button.act{font:inherit;padding:8px 14px;margin:8px 8px 0 0;background:var(--ink);color:var(--bg);border:0;border-radius:4px}
 dialog{width:min(88vw,420px);border:3px solid var(--ink);border-radius:10px;background:var(--bg);color:var(--ink);font-size:19px}dialog h2{margin:0 0 8px}dialog::backdrop{background:#0009}
@@ -29,6 +29,7 @@ button.act:active,.seat:active{transform:translateY(4px);box-shadow:0 1px 0 #000
 #msgs{max-height:40vh;overflow:auto;font:16px system-ui}#msgs .team{color:#8d52d9}#say{width:100%;box-sizing:border-box}
 button.wide{display:block;width:100%;margin:10px 0;padding:10px}button.act.k{background:#000;color:#fff;border:1px solid #888}#cb{position:static}
 #own{text-align:center;font:600 13px system-ui}#gone{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;align-items:center}#gone span{width:28px;height:28px;border-radius:4px;color:#fff;display:grid;place-items:center;font:700 13px system-ui;opacity:.65}
+.seat.p0{background:#9d1b32}.seat.p1{background:#17336e}.seat.p2{background:#e53935}.seat.p3{background:#2b83c6}
 </style></head><body><div id="gate"><h1>Welcome to 4-Way</h1><div id="screen"></div><p id="note" role="status"></p></div>
 <button class="act y" id="cb" hidden>💬</button><div id="toast" hidden></div>
 <dialog id="chat"><div id="msgs"></div><button class="act g" id="all">Everyone</button><button class="act" id="team">Team</button><input id="say" maxlength="120"><button class="act g" id="send">Send</button><button class="act r" id="shut">Close</button></dialog>
